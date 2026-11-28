@@ -1,6 +1,8 @@
 #include "heater_uart.h"
 #include "esphome/core/log.h"
 
+#include <string>
+
 namespace esphome {
 namespace heater_uart {
 
@@ -20,6 +22,20 @@ static uint16_t crc16_modbus(const uint8_t *data, size_t length) {
       crc = (crc & 1) ? (crc >> 1) ^ 0xA001 : crc >> 1;
   }
   return crc;
+}
+
+// Local hex dump helper: ESPHome 2026.11 removed format_hex_pretty().
+static std::string hex_dump(const uint8_t *data, size_t length) {
+  static const char HEX_CHARS[] = "0123456789ABCDEF";
+  std::string out;
+  out.reserve(length * 3);
+  for (size_t i = 0; i < length; i++) {
+    if (i)
+      out += '.';
+    out += HEX_CHARS[data[i] >> 4];
+    out += HEX_CHARS[data[i] & 0x0F];
+  }
+  return out;
 }
 
 static bool frame_crc_valid(const uint8_t *frame) {
@@ -321,7 +337,7 @@ void HeaterUart::send_pending_command_() {
 
   if (dump_packets_)
     ESP_LOGD(TAG, "TX [24 bytes]: %s",
-             format_hex_pretty(command, sizeof(command)).c_str());
+             hex_dump(command, sizeof(command)).c_str());
 
   ESP_LOGD(TAG, "Preserving controller demand %u and mode 0x%02X",
            static_cast<unsigned>(command[4]),
@@ -466,7 +482,7 @@ void HeaterUart::loop() {
   if (telemetry_exchange_complete) {
     if (dump_packets_)
       ESP_LOGD(TAG, "RX exchange [48 bytes]: %s",
-               format_hex_pretty(data_, DATA_LENGTH).c_str());
+               hex_dump(data_, DATA_LENGTH).c_str());
 
     for (size_t i = 0; i < sizeof(controller_frame_); i++)
       controller_frame_[i] = data_[i];
